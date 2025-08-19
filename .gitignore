@@ -1,0 +1,63 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+
+# Virtualenv
+venv/
+ENV/
+
+# Distribution / packaging
+build/
+dist/
+eggs/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Pytest
+.pytest_cache/
+
+# Editor/IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# macOS
+.DS_Store
+
+# Logs
+*.log
+
+# Beets staging DB and runtime files
+# Default staging DB path used by the prototype
+.config/beets/staging.db
+/tmp/beets_staging_test.db
+/tmp/beets_staging_test_api.db
+
+# temporary m3u exports
+/tmp/*.m3u
+
+# local config / secrets
+.env
+secrets.yml
+
+# Generated static assets
+beets_staging/web_app/static/**/*.cache
+
+# Ignore node_modules if frontend evolves
+node_modules/
+
+# Ignore any user downloads placed for staging (if tracked accidentally)
+downloads/
+
+# Misc
+coverage.xml
+htmlcov/
+

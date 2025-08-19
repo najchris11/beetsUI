@@ -1,0 +1,120 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Beets Staging Review</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    .album { border: 1px solid #ddd; padding: 12px; margin-bottom: 12px; display:flex; }
+    .cover { width:100px; height:100px; margin-right:12px; background:#f0f0f0; display:flex; align-items:center; justify-content:center; }
+    .meta { flex:1; }
+    .candidates { margin-top:8px; }
+    img { max-width:100px; max-height:100px; display:block; }
+  </style>
+</head>
+<body>
+  <h1>Beets Staging Review</h1>
+  <div>
+  <input id="searchbox" placeholder="Search MusicBrainz (artist - title)" style="width:400px" />
+  <button onclick="doSearch()">Search</button>
+  <button onclick="load()">Reload</button>
+  <button onclick="batchApprove()">Batch Approve Selected</button>
+  </div>
+  <div id="albums"></div>
+
+  <script>
+  let albums = [];
+  async function load(){
+    const res = await fetch('/api/pending');
+    albums = await res.json();
+    const container = document.getElementById('albums');
+    container.innerHTML = '';
+    for(const a of albums){
+      const el = document.createElement('div');
+      el.className='album';
+      let cover = a.candidates[0] ? a.candidates[0].cover_art : '';
+      el.innerHTML = `
+        <div class="cover">${cover ? `<img src="${cover}" />` : 'No art'}</div>
+        <div class="meta">
+          <div><strong>${a.artist}</strong> — <em>${a.title}</em></div>
+          <div>Path: ${a.path}</div>
+          <div class="candidates"></div>
+          <div style="margin-top:8px;">
+            Source: <input id="src-${a.id}" /> Quality: <input id="q-${a.id}" /> Playlist: <input id="pl-${a.id}" />
+            <button onclick="approve(${a.id})">Approve</button>
+            <button onclick="reject(${a.id})">Reject</button>
+            <button onclick="finalize(${a.id})">Finalize</button>
+            <label><input type="checkbox" id="sel-${a.id}" /> select</label>
+          </div>
+        </div>`;
+      container.appendChild(el);
+      const candDiv = el.querySelector('.candidates');
+      for(const c of a.candidates){
+        const cEl = document.createElement('div');
+        cEl.innerHTML = `<label>
+          <input type="radio" name="cand-${a.id}" value="${c.id}" />
+          ${c.title} — ${c.artist} (${c.year}) ${c.cover_art ? `<img src="${c.cover_art}" style="height:40px; margin-left:8px;">` : ''}
+        </label>`;
+        candDiv.appendChild(cEl);
+      }
+    }
+  }
+  async function doSearch(){
+    const q = document.getElementById('searchbox').value;
+    if(!q) return alert('enter query');
+    const res = await fetch('/api/search?q='+encodeURIComponent(q));
+    const data = await res.json();
+    let s = 'Search results:\n';
+    for(const r of data){
+      s += `${r.mbid} — ${r.artist} — ${r.title} (${r.year})\n`;
+    }
+    alert(s);
+  }
+
+  async function finalize(id){
+    if(!confirm('Finalize album (run beet import)?')) return;
+    const res = await fetch(`/api/album/${id}/finalize`, { method:'POST' });
+    const data = await res.json();
+    alert(JSON.stringify(data));
+    load();
+  }
+  async function approve(id){
+    const radios = document.getElementsByName('cand-'+id);
+    let cand = null;
+    for(const r of radios) if(r.checked) cand = r.value;
+    const src = document.getElementById('src-'+id).value;
+    const q = document.getElementById('q-'+id).value;
+    const pl = document.getElementById('pl-'+id).value;
+    const form = new FormData();
+    if(cand) form.append('candidate_id', cand);
+    form.append('source', src);
+    form.append('quality', q);
+    form.append('playlist', pl);
+    const res = await fetch(`/api/album/${id}/approve`, { method:'POST', body: form });
+    alert((await res.json()).status);
+    load();
+  }
+  async function reject(id){
+    await fetch(`/api/album/${id}/reject`, { method:'POST' });
+    load();
+  }
+  async function batchApprove(){
+    const selected = [];
+    for(const a of albums){
+      if(document.getElementById('sel-'+a.id).checked) selected.push(a.id);
+    }
+    if(!selected.length) { alert('No selected'); return; }
+    const mbid = prompt('Enter MBID to apply to all selected (blank to keep individual candidate selection)');
+    const body = { album_ids: selected, mbid: mbid || null, source:'', quality:'', playlist:'' };
+    const res = await fetch('/api/batch_approve', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    });
+    alert('Updated: ' + JSON.stringify(await res.json()));
+    load();
+  }
+  window.onload = load;
+  </script>
+</body>
+</html>
